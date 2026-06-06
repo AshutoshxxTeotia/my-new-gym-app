@@ -321,23 +321,58 @@ Signature: HMAC-SHA256
 | AI Prediction | < 5 seconds |
 | System Uptime | 99.9% |
 
+## Repository & Deployment Strategy
+
+### Monorepo Structure (Current)
+This project uses a **monorepo structure** with all modules (frontend-web, backend, mobile, database, ai-microservice, devops) in a single Git repository.
+
+**Key Decision (2026-06-06)**: 
+- ✅ Keep monorepo structure for development simplicity and code sharing
+- ✅ Containerize each module independently (separate Dockerfiles)
+- ✅ Deploy modules as **independent services** using Docker + Docker Compose or Kubernetes
+- ✅ Each module can be built, tested, and deployed independently despite single repo
+- **Future Option**: Can migrate to separate repos if team/scaling demands require (not mandatory)
+
+**Benefits of Current Approach**:
+- Single source of truth for the entire system
+- Easier cross-module refactoring and shared utilities
+- Atomic commits for coordinated changes
+- Simpler initial setup and CI/CD configuration
+- Can transition to microservices architecture without restructuring GitHub
+
+**Deployment Independence**:
+Each module has:
+- Own `Dockerfile` in its directory
+- Own build/test scripts
+- Own CI/CD triggers (path-based in GitHub Actions)
+- Can deploy separately without affecting other services
+
 ## Deployment Pipeline
 
 ```
 Feature Branch → PR → Tests Pass → Merge to Main
                                       ↓
-                       Build Docker Images (all services)
+                  Detect Changed Modules (git diff)
                                       ↓
-                       Push to Container Registry (ECR)
+              Build Docker Images (only changed services)
                                       ↓
-                       Update Kubernetes Manifests
+                  Push to Container Registry (ECR)
                                       ↓
-                       Deploy to Staging
+                  Update Kubernetes Manifests
                                       ↓
-                   Smoke Tests + Manual Approval
+                    Deploy Changed Services
                                       ↓
-                   Deploy to Production (Blue-Green)
+                   Smoke Tests + Health Checks
 ```
+
+**Path-Based CI/CD**:
+- Changes in `frontend-web/` → Build & deploy frontend only
+- Changes in `backend/` → Build & deploy backend only
+- Changes in `ai-microservice/` → Build & deploy AI only
+- Changes in `database/` → Run migrations before other deployments
+- Changes in `devops/` → Update infrastructure
+
+**Result**: Each module deploys independently; failures in one don't block others
 
 ## Monitoring & Observability
 
@@ -379,3 +414,94 @@ Feature Branch → PR → Tests Pass → Merge to Main
 ---
 
 **Next Review**: 2026-07-06 (after Phase 1 completion)
+
+## Branching Strategy (Per-Module Branches)
+
+### Branch Naming Convention
+Create separate branches for each module to keep changes isolated:
+
+```
+main                              # Stable, production-ready
+├── feature/frontend-nav          # Frontend changes only
+├── feature/backend-auth          # Backend changes only
+├── feature/mobile-ui             # Mobile changes only
+├── feature/ai-recommendations    # AI service changes only
+├── bugfix/database-migration     # Database fixes
+└── devops/k8s-config            # Infrastructure changes
+```
+
+### Naming Pattern
+```
+<type>/<module>-<feature>
+
+Examples:
+- feature/frontend-login-page
+- feature/backend-wallet-api
+- feature/mobile-navigation
+- feature/ai-churn-model
+- bugfix/backend-otp-validation
+- devops/docker-optimization
+- ci/github-actions-setup
+```
+
+### Workflow
+1. Create branch for **one module** at a time
+   ```bash
+   git checkout -b feature/frontend-dashboard
+   ```
+
+2. Make all changes in that module's directory only
+   ```
+   frontend-web/src/pages/Dashboard.tsx  ✅
+   frontend-web/src/components/...       ✅
+   backend/...                           ❌ Don't mix!
+   ```
+
+3. Commit with module context
+   ```bash
+   git commit -m "feat(frontend): add dashboard with credit display"
+   ```
+
+4. Push and create PR
+   ```bash
+   git push origin feature/frontend-dashboard
+   ```
+
+5. **Path-based CI/CD automatically detects changes**:
+   - Only builds `frontend-web/` Docker image
+   - Other modules untouched
+   - Faster builds and deployments
+
+### Advantages of This Approach
+- ✅ **Clear scope**: One branch = one module's changes
+- ✅ **Easy review**: Reviewers see only relevant code
+- ✅ **Independent deployments**: PR for frontend doesn't block backend
+- ✅ **Easier rollback**: Revert one module without affecting others
+- ✅ **Parallel work**: Multiple developers on different modules simultaneously
+- ✅ **Better CI/CD**: Only changed modules run tests and rebuild
+
+### Multi-Module Changes (When Necessary)
+If a change requires updates across multiple modules (e.g., API contract change):
+1. Still keep ONE branch per PR
+2. Update all affected modules in that branch
+3. Document in PR why multi-module change is needed
+4. Request reviews from multiple module teams
+
+**Example**: 
+```
+feature/api-v2-migration
+├── backend/src/api/v2/...      # New API endpoints
+├── frontend-web/src/api/...    # Updated API client
+├── mobile/src/api/...          # Updated API client
+└── ai-microservice/client.py   # Updated AI service client
+```
+
+### Protection Rules
+In GitHub repository settings:
+- Require at least 1 approval before merge
+- Require CI status checks to pass
+- Dismiss stale reviews when new commits pushed
+- Require branches to be up to date with `main` before merging
+
+---
+**Branching Strategy Updated**: 2026-06-06
