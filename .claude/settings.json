@@ -1,0 +1,30 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "hooks": {
+    "SessionStart": [
+      {
+        "matcher": "",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "cat docs/DAILY_LOG.md docs/MODULE_STATUS.md docs/CURRENT_SPRINT.md 2>/dev/null | head -100 | jq -Rs '{\"systemMessage\": .}' || echo '{\"systemMessage\": \"Project context files loaded\"}'",
+            "statusMessage": "Loading project context...",
+            "timeout": 5
+          }
+        ]
+      }
+    ],
+    "PostToolUse": [
+      {
+        "matcher": "Write|Edit",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "jq -r '.tool_input.file_path // .tool_response.filePath' | { read -r f; module=$(echo \"$f\" | grep -oE '(frontend-web|backend|mobile)' | head -1); if [[ -n \"$module\" ]]; then if [[ $f =~ /docs/ ]]; then echo '{\"systemMessage\": \"Module docs updated: '$module'/docs. Review /docs/ARCHITECTURE.md if module structure changed.\"}'; else echo '{\"systemMessage\": \"Module code changed in '$module'. Remember to update '$module'/docs/.\"}'; fi; else echo '{}'; fi; }",
+            "statusMessage": "Checking documentation status..."
+          }
+        ]
+      }
+    ]
+  }
+}
