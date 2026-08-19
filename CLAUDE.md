@@ -1,41 +1,47 @@
-# Gym App Project Documentation
+# Gym App — Claude Code Project Guide
 
-## Project Overview
-Main gym app workspace containing multiple modules:
-- **frontend-web**: Web application for the gym platform
-- **backend**: API and backend services (to be added)
-- **mobile**: Mobile app (to be added)
-- **database**: Database schemas and migrations (to be added)
+## What This App Does
+Credit-based gym membership platform. Members buy credit packs; each gym visit deducts credits via a 6-digit OTP flow (member generates OTP → gym owner validates → credit deducted atomically). No forced monthly reset.
 
-## Quick Links
-- [Daily Work Log](./docs/DAILY_LOG.md)
-- [Module Status](./docs/MODULE_STATUS.md)
-- [Current Sprint](./docs/CURRENT_SPRINT.md)
-- [Architecture Notes](./docs/ARCHITECTURE.md)
+## Module Map
+| Module | Path | Stack | Status |
+|--------|------|-------|--------|
+| Frontend Web | `frontend-web/` | React 18 + TS, MUI, Vite | 🟡 ready-for-review |
+| Backend API | `backend/` | Node.js 18 + TS, Express/NestJS, PostgreSQL, Redis | 🔴 pending |
+| Mobile | `mobile/` | React Native + TS, React Navigation | 🔴 pending |
+| Database | `database/` | PostgreSQL 13+, Redis, TypeORM migrations | 🔴 pending |
+| AI Microservice | `ai-microservice/` | FastAPI, PyTorch, scikit-learn, Hugging Face | 🔴 pending |
+| DevOps | `devops/` | Docker, Kubernetes, GitHub Actions, Terraform | 🔴 pending |
 
-## Project Structure
+## Key Docs
+- [Architecture & Data Flows](./docs/ARCHITECTURE.md) — OTP check-in flow, AI recommendations, API design, branching strategy
+- [Module Status](./docs/MODULE_STATUS.md) — per-module progress
+- [Current Sprint](./docs/CURRENT_SPRINT.md) — active tasks
+- [Daily Log](./docs/DAILY_LOG.md) — session-by-session work log
+
+## Core Data Flow (OTP Check-in)
 ```
-my new gym app/
-├── frontend-web/          # Web frontend
-├── backend/               # Backend API (TBD)
-├── mobile/                # Mobile app (TBD)
-├── .claude/               # Claude Code configuration
-│   ├── module-tracking/   # Per-module tracking files
-│   └── project-status.md  # Overall project status
-└── docs/                  # Project documentation
+Member: POST /api/otp/generate → Redis stores 6-digit code (3 min TTL)
+Owner:  POST /api/otp/validate → validate → atomic credit deduction → log visit → notify member
 ```
 
-## Working with This Project
-1. **Before each session**: Claude will read daily tracking files
-2. **During work**: Update relevant module tracking files
-3. **End of session**: Files auto-updated with completion status
-4. **Next session**: Hooks load context automatically
+## Auth
+- JWT: access token (1h, LocalStorage) + refresh token (7d, HttpOnly cookie)
+- Roles: `member`, `owner`, `admin`
+- Auto-refresh via axios interceptor
 
-## Conventions
-- All tracking files in `/docs/` and `.claude/module-tracking/`
-- Date format: YYYY-MM-DD for all logs
-- Module files follow pattern: `{MODULE}_tracking.md`
-- Status values: `in-progress`, `completed`, `blocked`, `pending`
+## Branching Convention
+```
+feature/<module>-<feature>   e.g. feature/backend-auth, feature/frontend-dashboard
+bugfix/<module>-<desc>       e.g. bugfix/backend-otp-validation
+```
+One module per branch. CI/CD uses path-based triggers — only the changed module rebuilds.
+
+## Working Conventions
+- Tracking files live in `docs/` — update them as work progresses
+- Date format: `YYYY-MM-DD`
+- Module status values: `active` 🟢 | `ready-for-review` 🟡 | `stable` 🔵 | `pending` 🔴 | `blocked` ⚫
+- Hooks auto-load `DAILY_LOG.md`, `MODULE_STATUS.md`, and `CURRENT_SPRINT.md` at session start
 
 ---
-*Last updated: 2026-06-06 via automated setup*
+*Last updated: 2026-06-12*
